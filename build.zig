@@ -4,7 +4,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_dep = b.dependency("driver_core", .{
+    const core_dep = b.dependency("DriverCore", .{
         .target = target,
         .optimize = optimize,
     });
