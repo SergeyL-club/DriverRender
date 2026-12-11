@@ -393,7 +393,7 @@ pub const BufferDescriptor = extern struct {
 
 pub const BufferBindingLayout = extern struct {
     next_in_chain: ?*const ChainedStruct = null,
-    type: u32 = BUFFER_BINDING_TYPE_UNIFORM,
+    type: u32 = 0,
     has_dynamic_offset: Bool = 0,
     min_binding_size: u64 = 0,
 };
