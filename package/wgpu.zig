@@ -68,6 +68,7 @@ pub const SHADER_STAGE_VERTEX: Flags = 0x0000000000000001;
 pub const SHADER_STAGE_FRAGMENT: Flags = 0x0000000000000002;
 
 pub const COMPOSITE_ALPHA_MODE_AUTO: u32 = 0x00000000;
+pub const COMPOSITE_ALPHA_MODE_OPAQUE: u32 = 0x00000001;
 pub const PRESENT_MODE_FIFO: u32 = 0x00000001;
 pub const LOAD_OP_CLEAR: u32 = 0x00000002;
 pub const STORE_OP_STORE: u32 = 0x00000001;
@@ -563,6 +564,7 @@ pub const RenderPipelineDescriptor = extern struct {
 
 pub extern fn wgpuCreateInstance(descriptor: ?*const InstanceDescriptor) callconv(.c) ?Instance;
 pub extern fn wgpuInstanceRelease(instance: Instance) callconv(.c) void;
+pub extern fn wgpuInstanceProcessEvents(instance: Instance) callconv(.c) void;
 pub extern fn wgpuInstanceCreateSurface(instance: Instance, descriptor: *const SurfaceDescriptor) callconv(.c) ?Surface;
 pub extern fn wgpuInstanceRequestAdapter(instance: Instance, options: ?*const RequestAdapterOptions, callback_info: RequestAdapterCallbackInfo) callconv(.c) Future;
 pub extern fn wgpuAdapterRequestDevice(adapter: Adapter, descriptor: ?*const DeviceDescriptor, callback_info: RequestDeviceCallbackInfo) callconv(.c) Future;

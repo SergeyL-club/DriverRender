@@ -19,7 +19,7 @@ pub const TextureResource = struct {
 /// Внутренняя запись графического конвейера и его `PipelineLayout`.
 pub const PipelineResource = struct {
     pipeline: wgpu.RenderPipeline,
-    layout: wgpu.PipelineLayout,
+    layout: ?wgpu.PipelineLayout,
 };
 
 /// Типизированный пул GPU-ресурсов с 16-битными поколениями хэндлов.
@@ -82,14 +82,14 @@ pub const RenderState = struct {
 
     alloc_api: AllocatorApi,
 
-    instance: wgpu.Instance = null,
-    surface: wgpu.Surface = null,
-    adapter: wgpu.Adapter = null,
-    device: wgpu.Device = null,
-    queue: wgpu.Queue = null,
+    instance: ?wgpu.Instance = null,
+    surface: ?wgpu.Surface = null,
+    adapter: ?wgpu.Adapter = null,
+    device: ?wgpu.Device = null,
+    queue: ?wgpu.Queue = null,
 
-    depth_tex: wgpu.Texture = null,
-    depth_view: wgpu.TextureView = null,
+    depth_tex: ?wgpu.Texture = null,
+    depth_view: ?wgpu.TextureView = null,
 
     target_surface: RenderSurfaceDesc = .empty,
     has_surface: bool = false,
@@ -146,7 +146,6 @@ pub const RenderState = struct {
     pub fn configureSurface(self: *Self, width: u32, height: u32) bool {
         if (width == 0 or height == 0) return true;
         const surface = self.surface orelse return false;
-        const adapter = self.adapter orelse return false;
         const device = self.device orelse return false;
 
         if (self.depth_view) |v| wgpu.wgpuTextureViewRelease(v);
@@ -163,7 +162,6 @@ pub const RenderState = struct {
             .alpha_mode = wgpu.COMPOSITE_ALPHA_MODE_OPAQUE,
             .present_mode = wgpu.PRESENT_MODE_FIFO,
         };
-        _ = adapter;
         wgpu.wgpuSurfaceConfigure(surface, &config);
 
         const depth_desc: wgpu.TextureDescriptor = .{
@@ -208,23 +206,48 @@ pub const RenderState = struct {
     }
 };
 
-fn createPlatformSurface(instance: wgpu.Instance, info: RenderSurfaceDesc) wgpu.Surface {
-    if (info.backend == .win32) {
-        const win_source: wgpu.SurfaceSourceWindowsHWND = .{
-            .hinstance = info.display,
-            .hwnd = info.window,
-        };
-        const desc: wgpu.SurfaceDescriptor = .{ .next_in_chain = &win_source.chain };
-        return wgpu.wgpuInstanceCreateSurface(instance, &desc);
-    }
-    return null;
+fn createPlatformSurface(instance: wgpu.Instance, info: RenderSurfaceDesc) ?wgpu.Surface {
+    return switch (info.backend) {
+        .win32 => blk: {
+            const win_source: wgpu.SurfaceSourceWindowsHWND = .{
+                .hinstance = info.display,
+                .hwnd = info.window,
+            };
+            const desc: wgpu.SurfaceDescriptor = .{ .next_in_chain = &win_source.chain };
+            break :blk wgpu.wgpuInstanceCreateSurface(instance, &desc);
+        },
+        .wayland => blk: {
+            const src: wgpu.SurfaceSourceWaylandSurface = .{
+                .display = info.display,
+                .surface = info.window,
+            };
+            const desc: wgpu.SurfaceDescriptor = .{ .next_in_chain = &src.chain };
+            break :blk wgpu.wgpuInstanceCreateSurface(instance, &desc);
+        },
+        .x11 => blk: {
+            const src: wgpu.SurfaceSourceXlibWindow = .{
+                .display = info.display,
+                .window = @intFromPtr(info.window),
+            };
+            const desc: wgpu.SurfaceDescriptor = .{ .next_in_chain = &src.chain };
+            break :blk wgpu.wgpuInstanceCreateSurface(instance, &desc);
+        },
+        .cocoa => blk: {
+            const src: wgpu.SurfaceSourceMetalLayer = .{
+                .layer = info.window,
+            };
+            const desc: wgpu.SurfaceDescriptor = .{ .next_in_chain = &src.chain };
+            break :blk wgpu.wgpuInstanceCreateSurface(instance, &desc);
+        },
+        .none => null,
+    };
 }
 
-fn requestAdapterSync(instance: wgpu.Instance, surface: wgpu.Surface) wgpu.Adapter {
-    const Result = struct { adapter: wgpu.Adapter = null, done: bool = false };
+fn requestAdapterSync(instance: wgpu.Instance, surface: wgpu.Surface) ?wgpu.Adapter {
+    const Result = struct { adapter: ?wgpu.Adapter = null, done: bool = false };
     var res: Result = .{};
     const cb = struct {
-        fn onAdapter(status: u32, adapter: wgpu.Adapter, _: wgpu.StringView, ud1: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
+        fn onAdapter(status: u32, adapter: ?wgpu.Adapter, _: wgpu.StringView, ud1: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
             const out: *Result = @ptrCast(@alignCast(ud1.?));
             if (status == 1) out.adapter = adapter;
             out.done = true;
@@ -237,11 +260,11 @@ fn requestAdapterSync(instance: wgpu.Instance, surface: wgpu.Surface) wgpu.Adapt
     return res.adapter;
 }
 
-fn requestDeviceSync(instance: wgpu.Instance, adapter: wgpu.Adapter) wgpu.Device {
-    const Result = struct { device: wgpu.Device = null, done: bool = false };
+fn requestDeviceSync(instance: wgpu.Instance, adapter: wgpu.Adapter) ?wgpu.Device {
+    const Result = struct { device: ?wgpu.Device = null, done: bool = false };
     var res: Result = .{};
     const cb = struct {
-        fn onDevice(status: u32, device: wgpu.Device, _: wgpu.StringView, ud1: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
+        fn onDevice(status: u32, device: ?wgpu.Device, _: wgpu.StringView, ud1: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
             const out: *Result = @ptrCast(@alignCast(ud1.?));
             if (status == 1) out.device = device;
             out.done = true;

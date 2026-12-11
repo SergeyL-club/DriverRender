@@ -598,3 +598,49 @@ const RENDER_VTABLE: RenderApi.VTable = .{
 export fn package(info: *sdk.PackageInfo, requires: *sdk.RequiresOut, imports: *sdk.ImportsOut, exports: *sdk.ExportsOut) callconv(.c) bool {
     return Info.applyTo(info) and Requires.applyTo(requires) and Imports.applyTo(imports) and Exports.applyTo(exports);
 }
+
+export fn schedule(phases: *sdk.PhasesOut, systems: *sdk.SystemsOut) callconv(.c) bool {
+    return Phases.applyTo(phases) and Systems.applyTo(systems);
+}
+
+export fn init(imp: Imports.View, exp: Exports.View) callconv(.c) bool {
+    const alloc_api = imp.get("allocator", AllocatorApi);
+    const gpa = alloc_api.stdAllocator();
+    const res = imp.get("resources", ResourcesApi);
+
+    const st = gpa.create(RenderState) catch return false;
+    errdefer gpa.destroy(st);
+
+    st.* = RenderState.initEmpty(alloc_api);
+    if (!res.insertType(RenderContextRes, .{ .ptr = st })) return false;
+    active_state = st;
+
+    const slot = exp.entry(RenderApi);
+    slot.setCtx(st);
+    slot.setVTable(&RENDER_VTABLE);
+    return true;
+}
+
+export fn reload(imp: Imports.View, exp: Exports.View) callconv(.c) bool {
+    const slot = exp.entry(RenderApi);
+    slot.setVTable(&RENDER_VTABLE);
+
+    const st = slot.getCtx(RenderState) orelse return false;
+    st.alloc_api = imp.get("allocator", AllocatorApi);
+    _ = imp.get("resources", ResourcesApi).insertType(RenderContextRes, .{ .ptr = st });
+    active_state = st;
+    return true;
+}
+
+export fn deinit(imp: Imports.View, exp: Exports.View) callconv(.c) void {
+    const gpa = imp.get("allocator", AllocatorApi).stdAllocator();
+    const slot = exp.entry(RenderApi);
+    if (slot.getCtx(RenderState)) |st| {
+        _ = imp.get("resources", ResourcesApi).removeType(RenderContextRes);
+        st.releaseGpu();
+        st.draws.deinit(gpa);
+        gpa.destroy(st);
+        slot.setCtx(null);
+    }
+    active_state = null;
+}
