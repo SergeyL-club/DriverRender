@@ -184,14 +184,76 @@ pub const RenderState = struct {
         return true;
     }
 
-    /// Освобождает все ресурсы `wgpu` и поверхность вывода.
+    /// Освобождает все GPU-ресурсы, пулы хэндлов и поверхность вывода.
     pub fn releaseGpu(self: *Self) void {
+        for (&self.pipelines.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuRenderPipelineRelease(slot.value.pipeline);
+                if (slot.value.layout) |l| wgpu.wgpuPipelineLayoutRelease(l);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.bind_groups.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuBindGroupRelease(slot.value);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.bg_layouts.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuBindGroupLayoutRelease(slot.value);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.shaders.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuShaderModuleRelease(slot.value);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.samplers.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuSamplerRelease(slot.value);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.textures.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuTextureViewRelease(slot.value.view);
+                wgpu.wgpuTextureRelease(slot.value.texture);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+        for (&self.buffers.slots) |*slot| {
+            if (slot.active) {
+                wgpu.wgpuBufferRelease(slot.value);
+                slot.active = false;
+                slot.generation +%= 1;
+                if (slot.generation == 0) slot.generation = 1;
+            }
+        }
+
         if (self.depth_view) |v| wgpu.wgpuTextureViewRelease(v);
         if (self.depth_tex) |t| wgpu.wgpuTextureRelease(t);
         if (self.queue) |q| wgpu.wgpuQueueRelease(q);
         if (self.device) |d| wgpu.wgpuDeviceRelease(d);
         if (self.adapter) |a| wgpu.wgpuAdapterRelease(a);
-        if (self.surface) |s| wgpu.wgpuSurfaceRelease(s);
+        if (self.surface) |s| {
+            wgpu.wgpuSurfaceUnconfigure(s);
+            wgpu.wgpuSurfaceRelease(s);
+        }
         if (self.instance) |i| wgpu.wgpuInstanceRelease(i);
 
         self.depth_view = null;
