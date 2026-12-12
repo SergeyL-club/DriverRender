@@ -33,8 +33,8 @@
     // internet connectivity.
     .dependencies = .{
         .DriverCore = .{
-            .url = "git+https://github.com/SergeyL-club/DriverCore.git#c0ba2b2feb42a02cf8dff1af4358d92925205384",
-            .hash = "DriverCore-0.3.0-EFZlue8ABQD8PQbhKB7yriIex37J2dArOIkzsnd-RYcd",
+            .url = "git+https://github.com/SergeyL-club/DriverCore.git#0b0df55b569a2013e5b19f783d59bbe313a44133",
+            .hash = "DriverCore-0.3.1-EFZlubMUBQBy6CBqq13A5dRc7eQ36SkSalJ6NVJbuLhn",
         },
     },
     .paths = .{
